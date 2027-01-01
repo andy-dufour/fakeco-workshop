@@ -12,6 +12,9 @@ data:
   DATABASE_URL: postgresql://fakeco:fakeco@postgres:5432/fakeco
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  # span_only: the agent spans carry the prompts, answers, system instructions and tool definitions (agents/spans.py). They hold customer names and
+  # balances, all simulated here. Remove it to record none of that; tool arguments and results stay. Restart the agent pods after a change.
+  OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: span_only
   FAKECO_ENV: demo
   # 1 is the speed of a real model call (seconds per answer). Lower it, for example 0.3, for quicker chats.
   FAKECO_MODEL_SPEED: "1"
