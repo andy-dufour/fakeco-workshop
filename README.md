@@ -32,7 +32,13 @@ The web app is a NodePort on 30080.
 
 ## Telemetry
 
-Every service sends OTLP/HTTP to `http://otel-collector:4318` (`OTEL_EXPORTER_OTLP_ENDPOINT` in `k8s/config.yaml`). **There is no collector in `k8s/`: you deploy one.** It needs a Service named `otel-collector` in the namespace `fakeco`.
+Every service sends OTLP/HTTP to `http://otel-collector:4318` (`OTEL_EXPORTER_OTLP_ENDPOINT` in `k8s/config.yaml`). The collector (`k8s/collector.yaml`) sends traces and logs to Honeycomb with the ingest key in the Secret `honeycomb`. Put `HONEYCOMB_INGEST_KEY=<key>` in a file `honeycomb.env` outside the repository, and make the Secret once, after the namespace exists:
+
+```sh
+kubectl -n fakeco create secret generic honeycomb --from-env-file=honeycomb.env
+```
+
+The same file can hold `HONEYCOMB_API_URL` (`https://api.eu1.honeycomb.io` for an EU team; the default is the US) and `HONEYCOMB_CONFIGURATION_KEY`.
 
 `concierge-api` reads `HONEYCOMB_CONFIGURATION_KEY` and `HONEYCOMB_API_URL` from the Secret `honeycomb` when it exists, for "View trace" links and deploy markers.
 

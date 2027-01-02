@@ -1,5 +1,5 @@
 """OpenTelemetry setup: traces and logs over OTLP/HTTP to the collector. See exporting() for when it exports.
-No metrics: the traces have every request, and the collector sends the pod and container metrics (k8s/collector.yaml)."""
+No metrics: the traces have every request."""
 import logging, os
 
 from opentelemetry import trace

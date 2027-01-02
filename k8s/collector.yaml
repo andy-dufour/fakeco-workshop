@@ -1,0 +1,68 @@
+# The OpenTelemetry Collector: takes OTLP/HTTP from every service (and from the browser, through nginx /otlp) and sends it to Honeycomb.
+# It reads the ingest key from the Secret `honeycomb`, which you make (README.md, "Telemetry"). Without it this pod does not start; the app runs on.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          http: {endpoint: "0.0.0.0:4318"}
+    processors:
+      memory_limiter: {check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 20}
+    exporters:
+      otlp_http:
+        endpoint: ${env:HONEYCOMB_API_URL:-https://api.honeycomb.io}
+        headers: {x-honeycomb-team: "${env:HONEYCOMB_INGEST_KEY}"}
+        sending_queue:
+          # by size, not by count: an agent span can carry about 100 KB of prompts, and Honeycomb limits the size of a request
+          batch: {flush_timeout: 1s, sizer: bytes, min_size: 1000000, max_size: 5000000}
+    service:
+      pipelines:
+        traces: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http]}
+        logs: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  labels: {app: otel-collector}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: otel-collector}
+  template:
+    metadata:
+      labels: {app: otel-collector}
+    spec:
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector:0.167.0
+          args: ["--config=/etc/otelcol/config.yaml"]
+          env:
+            - name: HONEYCOMB_INGEST_KEY
+              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_INGEST_KEY}}
+            - name: HONEYCOMB_API_URL
+              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_API_URL, optional: true}}
+          ports: [{containerPort: 4318}]
+          readinessProbe:
+            tcpSocket: {port: 4318}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/otelcol, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: otel-collector}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+spec:
+  selector: {app: otel-collector}
+  ports: [{port: 4318, targetPort: 4318}]
